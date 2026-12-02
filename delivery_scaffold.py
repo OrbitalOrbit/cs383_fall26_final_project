@@ -233,7 +233,70 @@ def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0):
       - How will you decide which requests to carry together, given
         the capacity limit?
     """
-    raise NotImplementedError("Design and implement your solver here.")
+
+  
+#===================================================================================================================================
+    # Sort requests so higher priorities are considered first; request_id
+    # provides a consistent order when priorities tie.
+    priority_rank = {"HIGH": 0, "NORMAL": 1, "LOW": 2}
+    ordered = sorted(
+        deliveries,
+        key=lambda delivery: (
+            priority_rank[delivery["priority"]],
+            delivery["request_id"],
+        ),
+    )
+
+    # Greedily fill each load up to capacity. Requests that do not fit
+    # are deferred and considered for the next load.
+    batches = []
+    pending = ordered
+    while pending:
+        batch = []
+        deferred = []
+        load_kg = 0.0
+
+        for delivery in pending:
+            weight = float(delivery["size_kg"])
+
+            # A request heavier than the total capacity cannot be carried.
+            if weight > capacity:
+                raise ValueError(
+                    f"Request {delivery['request_id']} exceeds capacity"
+                )
+            if load_kg + weight <= capacity + 1e-9:
+                batch.append(delivery)
+                load_kg += weight
+            else:
+                deferred.append(delivery)
+
+        batches.append(batch)
+        pending = deferred
+
+    # Start at the depot, pick up every request in a batch, then deliver
+    # them so the load is empty before the next batch.
+    plan = [{"building": depot, "action": "start"}]
+    for batch in batches:
+        for delivery in batch:
+            plan.append({
+                "building": delivery["pickup"],
+                "action": "pickup",
+                "request_id": delivery["request_id"],
+            })
+        for delivery in batch:
+            plan.append({
+                "building": delivery["dropoff"],
+                "action": "dropoff",
+                "request_id": delivery["request_id"],
+            })
+
+    # End the completed route back at the depot and return the stop list.
+    plan.append({"building": depot, "action": "end"})
+    return plan
+#===================================================================================================================================
+
+
+    #raise NotImplementedError("Design and implement your solver here.")
 
 
 if __name__ == "__main__":

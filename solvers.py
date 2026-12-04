@@ -1,7 +1,7 @@
 from delivery_state import DeliveryState
 
 PRIORITY_RANK = {"HIGH": 0, "NORMAL": 1, "LOW": 2}
-# Original priority based capacity code by Dean.
+# Original priority based capacity code by Bruce.
 """
 def Greedy_batch(deliveries, capacity, batches):
     # Sort requests so higher priorities are considered first; request_id

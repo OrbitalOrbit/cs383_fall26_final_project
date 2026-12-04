@@ -43,7 +43,7 @@ def Greedy_batch(deliveries, capacity, batches):
 """
 
 def greedy_batch(deliveries, capacity):
-    """Original priority based capacity batching (kept for baseline comparison)."""
+    """Modified original priority based capacity batching (kept for baseline comparison)."""
     ordered = sorted(
         deliveries,
         key=lambda delivery: (

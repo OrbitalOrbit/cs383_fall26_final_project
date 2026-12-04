@@ -275,6 +275,9 @@ def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0,
     solver_fn = SOLVER_REGISTRY[method]
     return solver_fn(graph, deliveries, depot=depot, capacity=capacity)
 
+def print_plan(plan):
+    for step in plan:
+        print(step)
 
 if __name__ == "__main__":
     buildings, pathways, deliveries = load_data()
@@ -284,4 +287,6 @@ if __name__ == "__main__":
         subset = deliveries[:n]
         plan = solve(buildings, pathways, subset, graph=graph)
         result = check_solution(buildings, pathways, subset, plan)
+
         print_report(result, label=f"{label} (n={n})")
+        print_plan(plan)

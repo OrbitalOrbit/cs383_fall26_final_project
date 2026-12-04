@@ -235,7 +235,10 @@ def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0):
     """
 
   
-#===================================================================================================================================
+#========================================================================
+
+def Greedy_batch(deliveries, capacity, batches) :
+
     # Sort requests so higher priorities are considered first; request_id
     # provides a consistent order when priorities tie.
     priority_rank = {"HIGH": 0, "NORMAL": 1, "LOW": 2}
@@ -249,7 +252,7 @@ def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0):
 
     # Greedily fill each load up to capacity. Requests that do not fit
     # are deferred and considered for the next load.
-    batches = []
+    #batches = []
     pending = ordered
     while pending:
         batch = []
@@ -273,6 +276,23 @@ def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0):
         batches.append(batch)
         pending = deferred
 
+#========================================================================
+
+def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0):
+    """
+    Produce a delivery plan (see SOLUTION FORMAT above).
+
+    Before writing code, discuss as a team:
+      - What do you need to look up repeatedly, and how will you store
+        it so those lookups are fast?
+      - How will you decide what order to visit things in?
+      - How will you decide which requests to carry together, given
+        the capacity limit?
+    """
+
+    batches = []
+    Greedy_batch(deliveries, capacity, batches)
+
     # Start at the depot, pick up every request in a batch, then deliver
     # them so the load is empty before the next batch.
     plan = [{"building": depot, "action": "start"}]
@@ -293,11 +313,7 @@ def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0):
     # End the completed route back at the depot and return the stop list.
     plan.append({"building": depot, "action": "end"})
     return plan
-#===================================================================================================================================
-
-
-    #raise NotImplementedError("Design and implement your solver here.")
-
+#========================================================================
 
 if __name__ == "__main__":
     buildings, pathways, deliveries = load_data()

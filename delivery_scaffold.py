@@ -57,24 +57,47 @@ choosing the ORDER of stops, not the individual footpaths.
 
 import csv
 import heapq
+from pathlib import Path
 
 
 # ---------------------------------------------------------------------
 # Loading the data
 # ---------------------------------------------------------------------
 
+def _resolve_csv_path(filename):
+    """Helper function both as future proofing and because our csv files is inside its own directory"""
+    path = Path(filename)
+    if path.exists():
+        return path
+    script_dir = Path(__file__).resolve().parent
+
+    for candidate in (script_dir / path, script_dir.parent / path):
+        if candidate.exists():
+            return candidate
+    for match in (
+        next(script_dir.glob(f"*/{path.name}"), None),
+        next(script_dir.parent.glob(f"*/{path.name}"), None),
+        next(script_dir.rglob(path.name), None),
+    ):
+        if match is not None:
+            return match
+
+    raise FileNotFoundError(
+        f"Could not find {filename!r} in the current directory or near {script_dir}"
+    )
+
 def load_data(building_file="buildings.csv", pathway_file="pathways.csv",
               delivery_file="deliveries.csv"):
     """Read the three CSV files. Returns (buildings, pathways, deliveries),
     each a list of dicts."""
-    with open(building_file, newline="") as f:
+    with open(_resolve_csv_path(building_file), newline="") as f:
         buildings = list(csv.DictReader(f))
-    with open(pathway_file, newline="") as f:
+    with open(_resolve_csv_path(pathway_file), newline="") as f:
         pathways = list(csv.DictReader(f))
         for p in pathways:
             p["distance_m"] = float(p["distance_m"])
             p["time_s"] = float(p["time_s"])
-    with open(delivery_file, newline="") as f:
+    with open(_resolve_csv_path(delivery_file), newline="") as f:
         deliveries = list(csv.DictReader(f))
         for d in deliveries:
             d["size_kg"] = float(d["size_kg"])
@@ -222,104 +245,43 @@ def print_report(result, label=""):
 # YOUR WORK STARTS HERE
 # ---------------------------------------------------------------------
 
-def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0):
+from graph_manager import CampusGraph
+from solvers import SOLVER_REGISTRY
+
+
+def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0,
+          method="dijkstra_lookahead", graph=None):
     """
-    Produce a delivery plan (see SOLUTION FORMAT above).
+    Produce a delivery plan using the selected routing strategy.
 
-    Before writing code, discuss as a team:
-      - What do you need to look up repeatedly, and how will you store
-        it so those lookups are fast?
-      - How will you decide what order to visit things in?
-      - How will you decide which requests to carry together, given
-        the capacity limit?
+    Preserves the default 3-argument signature solve(buildings, pathways, deliveries)
+    for automated grading, while allowing evaluate.py to switch approaches
+    or reuse a precomputed CampusGraph.
+
+    Available Methods:
+    - dijkstra_lookahead: (default) Connectivity-aware 1-step lookahead rollout over Dijkstra shortest paths.
+    - dijkstra_nearest: Nearest-legal-stop greedy heuristic over Dijkstra shortest paths.
+    - existing_greedy_batch: Original distance-blind priority batching baseline.
     """
+    if method not in SOLVER_REGISTRY:
+        raise ValueError(
+            f"Unknown solver method {method!r}. "
+            f"Available: {list(SOLVER_REGISTRY.keys())}"
+        )
 
-  
-#========================================================================
+    if graph is None:
+        graph = CampusGraph(buildings, pathways)
 
-def Greedy_batch(deliveries, capacity, batches) :
+    solver_fn = SOLVER_REGISTRY[method]
+    return solver_fn(graph, deliveries, depot=depot, capacity=capacity)
 
-    # Sort requests so higher priorities are considered first; request_id
-    # provides a consistent order when priorities tie.
-    priority_rank = {"HIGH": 0, "NORMAL": 1, "LOW": 2}
-    ordered = sorted(
-        deliveries,
-        key=lambda delivery: (
-            priority_rank[delivery["priority"]],
-            delivery["request_id"],
-        ),
-    )
-
-    # Greedily fill each load up to capacity. Requests that do not fit
-    # are deferred and considered for the next load.
-    #batches = []
-    pending = ordered
-    while pending:
-        batch = []
-        deferred = []
-        load_kg = 0.0
-
-        for delivery in pending:
-            weight = float(delivery["size_kg"])
-
-            # A request heavier than the total capacity cannot be carried.
-            if weight > capacity:
-                raise ValueError(
-                    f"Request {delivery['request_id']} exceeds capacity"
-                )
-            if load_kg + weight <= capacity + 1e-9:
-                batch.append(delivery)
-                load_kg += weight
-            else:
-                deferred.append(delivery)
-
-        batches.append(batch)
-        pending = deferred
-
-#========================================================================
-
-def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0):
-    """
-    Produce a delivery plan (see SOLUTION FORMAT above).
-
-    Before writing code, discuss as a team:
-      - What do you need to look up repeatedly, and how will you store
-        it so those lookups are fast?
-      - How will you decide what order to visit things in?
-      - How will you decide which requests to carry together, given
-        the capacity limit?
-    """
-
-    batches = []
-    Greedy_batch(deliveries, capacity, batches)
-
-    # Start at the depot, pick up every request in a batch, then deliver
-    # them so the load is empty before the next batch.
-    plan = [{"building": depot, "action": "start"}]
-    for batch in batches:
-        for delivery in batch:
-            plan.append({
-                "building": delivery["pickup"],
-                "action": "pickup",
-                "request_id": delivery["request_id"],
-            })
-        for delivery in batch:
-            plan.append({
-                "building": delivery["dropoff"],
-                "action": "dropoff",
-                "request_id": delivery["request_id"],
-            })
-
-    # End the completed route back at the depot and return the stop list.
-    plan.append({"building": depot, "action": "end"})
-    return plan
-#========================================================================
 
 if __name__ == "__main__":
     buildings, pathways, deliveries = load_data()
 
+    graph = CampusGraph(buildings, pathways)
     for label, n in [("SMALL", 8), ("MEDIUM", 16), ("FULL", 30)]:
         subset = deliveries[:n]
-        plan = solve(buildings, pathways, subset)
+        plan = solve(buildings, pathways, subset, graph=graph)
         result = check_solution(buildings, pathways, subset, plan)
         print_report(result, label=f"{label} (n={n})")

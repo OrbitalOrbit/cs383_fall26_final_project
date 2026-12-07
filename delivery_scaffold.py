@@ -263,6 +263,10 @@ def solve(buildings, pathways, deliveries, depot="B16", capacity=15.0,
     - dijkstra_nearest: Nearest-legal-stop greedy heuristic over Dijkstra shortest paths.
     - existing_greedy_batch: Original distance-blind priority batching baseline.
     """
+    # Entry point used by the grader. Keeps the required 3-argument signature,
+    # with optional extras:
+    #   method = which solver to use (default: dijkstra_lookahead)
+    #   graph  = reuse a prebuilt CampusGraph instead of rebuilding it each call
     if method not in SOLVER_REGISTRY:
         raise ValueError(
             f"Unknown solver method {method!r}. "

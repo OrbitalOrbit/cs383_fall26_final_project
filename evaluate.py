@@ -6,6 +6,11 @@ from solvers import SOLVER_REGISTRY
 
 def run_small_sequential_bruteforce(graph, small_deliveries, depot="B16"):
     """Exact 8! baseline on SMALL."""
+    # Tries all 8! = 40,320 orderings of the first 8 requests, delivering ONE
+    # package at a time (pick up, deliver, then the next one).
+
+    # NOTE: this is the best ONE-AT-A-TIME plan, not the true optimum.
+    # Our solvers carry several packages at once, so they can beat it
     best_dist = float("inf")
     best_order = None
 
@@ -26,6 +31,9 @@ def run_small_sequential_bruteforce(graph, small_deliveries, depot="B16"):
 
 
 def main():
+    # Builds the graph once, then runs every solver on SMALL/MEDIUM/FULL,
+    # validating each plan with check_solution() and timing it.
+    # Finishes with the brute-force comparison on SMALL.
     buildings, pathways, deliveries = ds.load_data()
     graph = CampusGraph(buildings, pathways)
     for label, n in [("SMALL", 8), ("MEDIUM", 16), ("FULL", 30)]:
